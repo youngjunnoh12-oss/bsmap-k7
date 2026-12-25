@@ -100,7 +100,7 @@ a{color:#1a5fb4}
           <label><input type="checkbox" data-g="A" checked>A</label>
           <label><input type="checkbox" data-g="B" checked>B</label>
           <label><input type="checkbox" data-g="X">탈락</label>
-          <label><input type="checkbox" id="fLoc">주소 확정만</label>
+          <label style="display:none"><input type="checkbox" id="fLoc"></label>
           <select id="fArea"><option value="">전체 권역</option></select>
           <select id="fSort"><option value="grade">등급순</option><option value="new">최신순</option><option value="ratio">임대료 비율 낮은 순</option><option value="sales">예상 매출 높은 순</option></select>
         </div>
@@ -449,7 +449,7 @@ function getF() { return { g: [...document.querySelectorAll('#filters [data-g]')
 (async function main() {
   D = window.__DATA__ || await (await fetch('data.json?t=' + Date.now(), { cache: 'no-store' })).json();
   A = Object.assign({}, ADEF, ST.asm || {});
-  document.getElementById('upd').textContent = `공고 ${D.updated} 기준 · ${D.items.length}건`;
+  document.getElementById('upd').textContent = `공고 ${D.updated} 기준 · 주소 확정 ${D.items.length}건${D.hiddenUnconf ? ` (주소 미확정 ${D.hiddenUnconf}건은 올리지 않음)` : ''}`;
   const areas = [...new Set(D.items.map(x => x.area).filter(Boolean))].sort();
   document.getElementById('fArea').innerHTML += areas.map(a => `<option>${esc(a)}</option>`).join('');
   if (ST.f) { document.querySelectorAll('#filters [data-g]').forEach(c => c.checked = ST.f.g.includes(c.dataset.g)); fLoc.checked = ST.f.loc; fArea.value = ST.f.area || ''; fSort.value = ST.f.sort || 'grade'; }
