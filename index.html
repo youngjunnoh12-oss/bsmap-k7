@@ -142,6 +142,8 @@ const GO = {S:0,A:1,B:2,X:3,'?':4};
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const man = v => v == null ? '-' : Math.abs(v) >= 1e8 ? (Math.round(v / 1e7) / 10) + '억' : Math.round(v / 1e4).toLocaleString('ko-KR') + '만';
 const pct = v => v == null ? '-' : Math.round(v * 100) + '%';
+// 네이버 지도로 보기: 주소가 있으면 주소 검색(핀이 찍힘), 없으면 제목 앞의 도로명 주소, 그래도 없으면 좌표
+const naverLink = x => { if (x.approx) return naverAt(x.lat, x.lon); const T = String(x.title || ''); const gu = (String(x.addr || '').match(/([가-힣]+구)/) || [])[1] || ''; const road = T.match(/^(?:서울(?:특별시)?\s*)?(?:[가-힣]+구\s+)?([가-힣0-9]+(?:로|길)\s?\d+(?:-\d+)?)(?![가-힣\d])/); const jb = T.match(/^(?:[가-힣]+구\s+)?([가-힣]+\d*가\s?\d+(?:-\d+)?|[가-힣]+동\s?\d+(?:-\d+)?)/); const okAddr = x.addr && /(로|길)\s+\d/.test(x.addr) ? x.addr : null; const q = okAddr || (road ? ['서울', gu, road[1]].filter(Boolean).join(' ') : jb ? ['서울', gu, jb[1]].filter(Boolean).join(' ') : x.jibun || (x.station && /역/.test(T) ? x.station + '역' : null)); return q ? 'https://map.naver.com/p/search/' + encodeURIComponent(q) : naverAt(x.lat, x.lon); };
 const naverAt = (lat, lon) => `https://map.naver.com/p?c=${lon.toFixed(6)},${lat.toFixed(6)},18,0,0,0,dh`;
 const LS = 'bricksand_owner_v1';
 let D, A, ST = {}, M, selId = null;
@@ -289,7 +291,7 @@ function select(id, fly) {
   <div class="db">
     <h2>${esc(x.title)}</h2>
     <div class="note">${esc(x.addr || '')}${x.jibun ? ' (' + esc(x.jibun) + ')' : ''}${x.approx ? ` · 주소 미확정, 지도 위치는 ${esc(x.station)}역 임시${x.approxD ? `, 본문 기준 역에서 약 ${x.approxD}m` : ''}` : ''}</div>
-    ${x.lat != null ? `<div class="btns"><button type="button" id="svBtn">거리뷰로 보기${x.sv ? ' (정확한 칸)' : ''}</button><a class="btn" href="${(x.addr || x.jibun) && !x.approx ? 'https://map.naver.com/p/search/' + encodeURIComponent(x.addr || x.jibun) : naverAt(x.lat, x.lon)}" target="_blank" rel="noopener">네이버 지도로 보기</a></div>` : ''}
+    ${x.lat != null ? `<div class="btns"><button type="button" id="svBtn">거리뷰로 보기${x.sv ? ' (정확한 칸)' : ''}</button><a class="btn" href="${naverLink(x)}" target="_blank" rel="noopener">네이버 지도로 보기</a></div>` : ''}
     <div class="verdict">${esc(x.verdict)}</div>
     ${x.groupNote ? `<div class="note"><b>${esc(x.groupNote)}</b></div>` : ''}
     ${x.capNote ? `<div class="note">${esc(x.capNote)}</div>` : ''}
