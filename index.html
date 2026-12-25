@@ -61,6 +61,9 @@ a{color:#1a5fb4}
 #legend{position:absolute;right:10px;bottom:24px;background:#fff;border:1px solid #ccc;padding:8px 10px;font-size:12px;line-height:1.7;z-index:500}
 #legend span.d{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 #legend span.l{display:inline-block;width:16px;height:3px;margin-right:4px;vertical-align:3px}
+#pano{position:absolute;left:0;top:0;right:0;height:58%;z-index:600;display:none;background:#eee;border-bottom:2px solid #222}
+#panoBar{position:absolute;left:0;right:0;top:0;height:34px;z-index:700;display:none;background:#fff;border-bottom:1px solid #ccc;padding:6px 10px;font-size:12px;align-items:center;gap:10px}
+#panoBar button{border:1px solid #ccc;background:#fff;padding:2px 8px;cursor:pointer;font:inherit;margin-left:auto}
 #mapmsg{position:absolute;left:56px;top:10px;background:#fff;border:1px solid #ccc;padding:6px 8px;font-size:12px;z-index:500;display:none}
 .pin{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);cursor:pointer}
 .pin.ap{border-style:dashed}
@@ -108,6 +111,8 @@ a{color:#1a5fb4}
   </div>
   <div id="mapwrap">
   <div id="map"></div>
+    <div id="panoBar"><span id="panoTxt"></span><a id="panoLink" target="_blank" rel="noopener" style="display:none">네이버 지도 거리뷰로 크게 열기</a><button id="panoClose">거리뷰 닫기</button></div>
+    <div id="pano"></div>
     <div id="mapmsg"></div>
     <div id="legend">
       <div><span class="d" style="background:#b3261e"></span>S 바로 현장 확인</div>
@@ -205,7 +210,7 @@ function loadNaver() {
     let done = false;
     if (sessionStorage.getItem('nvFail')) return res(false);
     window.navermap_authFailure = () => { sessionStorage.setItem('nvFail', '1'); if (!done) { done = true; res(false); } else location.reload(); };
-    const s = document.createElement('script'); s.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + NAVER_KEY;
+    const s = document.createElement('script'); s.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + NAVER_KEY + '&submodules=panorama';
     s.onload = () => setTimeout(() => { if (!done) { done = true; res(true); } }, 300); s.onerror = () => { done = true; res(false); };
     document.head.appendChild(s); setTimeout(() => { if (!done) { done = true; res(false); } }, 8000);
   });
@@ -301,13 +306,43 @@ function select(id, fly) {
       ${x.seg ? `<tr><td>노릴 거리</td><td>${esc(x.seg.label)} (${x.seg.d}m)</td></tr>` : ''}
     </table>
     ${x.note ? `<div class="note" style="margin-top:6px">${esc(x.note)}</div>` : ''}
-    <div style="margin-top:10px">${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">원문 보기</a> · ` : ''}${x.lat != null ? `<a href="${naverAt(x.lat, x.lon)}" target="_blank" rel="noopener">네이버 지도에서 보기</a>` : ''}${x.sheetRow ? ` · 시트 ${x.sheetRow}행` : ''}</div>
+    <div style="margin-top:10px">${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">원문 보기</a> · ` : ''}${x.lat != null ? `<a href="${naverAt(x.lat, x.lon)}" target="_blank" rel="noopener">네이버 지도에서 보기</a> · <a href="#" id="svBtn">거리뷰 보기</a> · <a href="${naverAt(x.lat, x.lon)}" target="_blank" rel="noopener" id="svExt">네이버 지도 거리뷰로 열기</a>` : ''}${x.sheetRow ? ` · 시트 ${x.sheetRow}행` : ''}</div>
   </div>`;
+  const svB = document.getElementById('svBtn'); if (svB) svB.onclick = e => { e.preventDefault(); openPano(x); };
+  if (x.lat != null) panoLinkFor(x).then(u => { const a = document.getElementById('svExt'); if (a && u) a.href = u; });
   document.getElementById('back').onclick = () => { selId = null; el.classList.remove('on'); document.getElementById('listView').style.display = 'flex'; renderList(); };
   renderListPinsOnly();
   if (fly !== false && x.lat != null) M.fly(x.lat, x.lon, 17);
 }
 function renderListPinsOnly() { drawPins(filtered()); }
+
+// ---------- 거리뷰 (네이버 파노라마)
+const bearing = (la1, lo1, la2, lo2) => { const r = Math.PI / 180, y = Math.sin((lo2 - lo1) * r) * Math.cos(la2 * r), x2 = Math.cos(la1 * r) * Math.sin(la2 * r) - Math.sin(la1 * r) * Math.cos(la2 * r) * Math.cos((lo2 - lo1) * r); return (Math.atan2(y, x2) / r + 360) % 360; };
+const svUrl = (lat, lon, id, pan) => `https://map.naver.com/p?c=${lon.toFixed(7)},${lat.toFixed(7)},18,0,0,0,dh&p=${id},${Math.round(pan)},0,80,Float`;
+let PANO = null, panoCache = {};
+function panoReady() { return window.naver && naver.maps && naver.maps.Panorama; }
+function panoLinkFor(x) { // 숨은 파노라마로 가장 가까운 거리뷰 지점을 찾아 링크를 만든다
+  if (!panoReady()) return Promise.resolve(null);
+  if (panoCache[x.id]) return Promise.resolve(panoCache[x.id]);
+  return new Promise(res => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:-9999px;width:200px;height:120px'; document.body.appendChild(d);
+    const p = new naver.maps.Panorama(d, { position: new naver.maps.LatLng(x.lat, x.lon), pov: { pan: 0, tilt: 0, fov: 100 } });
+    const done = u => { try { p.destroy(); } catch (e) {} d.remove(); if (u) panoCache[x.id] = u; res(u); };
+    naver.maps.Event.addListener(p, 'pano_changed', () => { const pos = p.getPosition(); done(svUrl(pos.lat(), pos.lng(), p.getPanoId(), bearing(pos.lat(), pos.lng(), x.lat, x.lon))); });
+    naver.maps.Event.addListener(p, 'pano_status', s => { if (s !== 'OK') done(null); });
+    setTimeout(() => done(null), 6000); });
+}
+function openPano(x) {
+  const bar = document.getElementById('panoBar'), el = document.getElementById('pano'), txt = document.getElementById('panoTxt'), link = document.getElementById('panoLink');
+  if (!panoReady()) { window.open(naverAt(x.lat, x.lon), '_blank'); return; }
+  bar.style.display = 'flex'; el.style.display = 'block'; el.style.top = '34px'; txt.textContent = (x.approx ? '주소 미확정이라 역 근처 거리뷰입니다 · ' : '') + x.title.slice(0, 40); link.style.display = 'none';
+  if (PANO) { try { PANO.destroy(); } catch (e) {} }
+  el.innerHTML = '<div id="panoIn" style="width:100%;height:100%"></div>';
+  PANO = new naver.maps.Panorama(document.getElementById('panoIn'), { position: new naver.maps.LatLng(x.lat, x.lon), pov: { pan: 0, tilt: 0, fov: 100 }, logoControl: false });
+  naver.maps.Event.once(PANO, 'pano_changed', () => { const pos = PANO.getPosition(), pan = bearing(pos.lat(), pos.lng(), x.lat, x.lon); PANO.setPov({ pan, tilt: 0, fov: 100 });
+    const u = svUrl(pos.lat(), pos.lng(), PANO.getPanoId(), pan); panoCache[x.id] = u; link.href = u; link.style.display = 'inline'; const a = document.getElementById('svExt'); if (a) a.href = u; });
+  naver.maps.Event.addListener(PANO, 'pano_status', s => { if (s !== 'OK') txt.textContent = '이 근처는 거리뷰가 없습니다.'; });
+}
+document.getElementById('panoClose').onclick = () => { document.getElementById('panoBar').style.display = 'none'; document.getElementById('pano').style.display = 'none'; if (PANO) { try { PANO.destroy(); } catch (e) {} PANO = null; document.getElementById('pano').innerHTML = ''; } };
 
 // ---------- 노릴 거리
 function renderSeg() {
