@@ -102,6 +102,7 @@ a{color:#1a5fb4}
           <label><input type="checkbox" data-g="X">탈락</label>
           <label style="display:none"><input type="checkbox" id="fLoc"></label>
           <select id="fArea"><option value="">전체 권역</option></select>
+          <select id="fMin"><option value="1e8">예상 월매출 1억 이상</option><option value="5e7">5천만 이상</option><option value="0">전체</option></select>
           <select id="fSort"><option value="grade">등급순</option><option value="new">최신순</option><option value="ratio">임대료 비율 낮은 순</option><option value="sales">예상 매출 높은 순</option></select>
         </div>
         <div id="cnt"></div>
@@ -169,6 +170,8 @@ function recalc(x) {
   r.verdict = g === 'X' ? '탈락' : x.loc !== '확정' ? (g === 'B' ? '지켜보기' : '주소 확인 먼저') : g === 'S' ? '바로 현장 확인' : g === 'A' ? '현장 볼 가치 있음' : (ax[2][1] === 'no' || ax[0][1] === 'no') ? '제외 권장' : '지켜보기';
   return Object.assign({}, x, r);
 }
+// 공고 처음 게시일: 원문 게시일이 점검 발견일보다 늦으면 끌올(다시 올림)이라 '발견일 이전'으로 표시
+const postInfo = x => { const p = x.posted, f = x.first; if (p && (!f || p <= f)) return { d: p, short: '게시 ' + p, long: `${p} (${x.postedSrc || '원문'})` }; if (p) return { d: f, short: '게시 ' + f + ' 이전', long: `${f} 이전 (원문 게시일은 끌올로 ${p}에 다시 올라와 처음 날짜 확인 안 됨)` }; return { d: f, short: '게시 ' + (f || '?') + ' 이전', long: `${f || '?'} 이전 (원문 게시일 확인 안 됨, 점검에서 처음 본 날 기준)` }; };
 const axN = (x, v) => (x.axes || []).filter(a => a[1] === v).length;
 function groupAdjust(items) {
   const by = {}; items.forEach(x => (by[x.group] = by[x.group] || []).push(x));
@@ -249,10 +252,10 @@ function drawPins(list) {
 // ---------- 목록
 function filtered() {
   const gs = [...document.querySelectorAll('#filters [data-g]')].filter(c => c.checked).map(c => c.dataset.g);
-  const loc = document.getElementById('fLoc').checked, ar = document.getElementById('fArea').value, so = document.getElementById('fSort').value;
-  let L = V().filter(x => (gs.includes(x.grade) || (x.grade === '?' && gs.includes('X'))) && (!loc || x.loc === '확정') && (!ar || x.area === ar));
+  const minS = +document.getElementById('fMin').value, loc = document.getElementById('fLoc').checked, ar = document.getElementById('fArea').value, so = document.getElementById('fSort').value;
+  let L = V().filter(x => (gs.includes(x.grade) || (x.grade === '?' && gs.includes('X'))) && (!loc || x.loc === '확정') && (!ar || x.area === ar) && (!minS || (x.mid || 0) >= minS));
   const nz = v => v == null ? 9 : v;
-  L.sort((a, b) => so === 'new' ? (b.first || '').localeCompare(a.first || '') || GO[a.grade] - GO[b.grade]
+  L.sort((a, b) => so === 'new' ? (postInfo(b).d || '').localeCompare(postInfo(a).d || '') || GO[a.grade] - GO[b.grade]
     : so === 'ratio' ? nz(a.ratio) - nz(b.ratio)
     : so === 'sales' ? (b.mid || 0) - (a.mid || 0)
     : GO[a.grade] - GO[b.grade] || (a.loc === '확정' ? 0 : 1) - (b.loc === '확정' ? 0 : 1) || nz(a.ratio) - nz(b.ratio));
@@ -260,11 +263,11 @@ function filtered() {
 }
 function renderList() {
   const L = filtered(), last = D.runs.length ? D.runs[D.runs.length - 1].date : '';
-  document.getElementById('cnt').textContent = `${L.length}건 표시 · 전체 ${D.items.length}건`;
+  document.getElementById('cnt').textContent = `${L.length}건 표시 · 전체 ${D.items.length}건${+document.getElementById('fMin').value ? ` · 예상 월매출 ${+document.getElementById('fMin').value >= 1e8 ? '1억' : '5천만'} 이상만` : ''}${!L.length ? ' · 조건에 맞는 매물이 아직 없습니다' : ''}`;
   document.getElementById('list').innerHTML = L.map(x => `<div class="row${x.id === selId ? ' sel' : ''}" data-id="${x.id}">
     <div class="g g${x.grade === '?' ? 'Q' : x.grade}">${x.grade === 'X' ? '-' : x.grade}</div>
     <div class="rb"><div class="rt">${esc(x.title)}${x.first === last ? '<span class="new">새로</span>' : ''}</div>
-    <div class="rs">${esc(x.area || '')} · ${x.loc === '확정' ? '주소 확정' : '주소 미확정'} · ${esc(x.first || '')}</div>
+    <div class="rs">${esc(x.area || '')} · ${x.loc === '확정' ? '주소 확정' : '주소 미확정'} · ${esc(postInfo(x).short)}</div>
     <div class="rv"><b>${esc(x.verdict)}</b>${x.groupRank === 1 && x.grade !== 'X' && !x.groupHasStore ? ' · ' + esc(x.group) + ' 1순위' : ''}${x.mid ? ` · 예상 월매출 ${man(x.lo)}~${man(x.hi)}` : ''}${x.ratio != null ? ` · 임대료 비율 ${pct(x.ratio)}` : ''}</div></div></div>`).join('') || '<div class="p">조건에 맞는 매물이 없습니다.</div>';
   drawPins(L);
 }
@@ -315,7 +318,8 @@ function select(id, fly) {
       <tr><td>계약기간</td><td>${esc(x.term || '-')}</td></tr>
       ${x.deadline ? `<tr><td>마감</td><td>${esc(x.deadline)}</td></tr>` : ''}
       <tr><td>출처</td><td>${esc(x.src || '-')}${x.kind ? ' · ' + esc(x.kind) : ''}</td></tr>
-      <tr><td>처음 발견</td><td>${esc(x.first || '-')}${(x.updates || []).length ? ' · 변경 ' + x.updates.map(u => esc(typeof u === 'string' ? u : (u.date || '') + ' ' + (u.text || ''))).join(', ') : ''}</td></tr>
+      <tr><td>공고 처음 게시</td><td>${esc(postInfo(x).long)}</td></tr>
+    <tr><td>점검에서 처음 발견</td><td>${esc(x.first || '-')}${(x.updates || []).length ? ' · 변경 ' + x.updates.map(u => esc(typeof u === 'string' ? u : (u.date || '') + ' ' + (u.text || ''))).join(', ') : ''}</td></tr>
       ${x.nearStore ? `<tr><td>가장 가까운 매장</td><td>${esc(x.nearStore.name)} ${x.nearStore.d.toLocaleString()}m</td></tr>` : ''}
       ${x.seg ? `<tr><td>노릴 거리</td><td>${esc(x.seg.label)} (${x.seg.d}m)</td></tr>` : ''}
     </table>
@@ -442,9 +446,9 @@ function showTab(p) {
   document.querySelectorAll('.pane').forEach(e => e.classList.toggle('on', e.id === p));
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.p));
-['fLoc', 'fArea', 'fSort'].forEach(id => document.getElementById(id).onchange = () => { ST.f = getF(); save(); renderList(); });
+['fLoc', 'fArea', 'fSort', 'fMin'].forEach(id => document.getElementById(id).onchange = () => { ST.f = getF(); save(); renderList(); });
 document.querySelectorAll('#filters [data-g]').forEach(c => c.onchange = () => { ST.f = getF(); save(); renderList(); });
-function getF() { return { g: [...document.querySelectorAll('#filters [data-g]')].filter(c => c.checked).map(c => c.dataset.g), loc: fLoc.checked, area: fArea.value, sort: fSort.value }; }
+function getF() { return { g: [...document.querySelectorAll('#filters [data-g]')].filter(c => c.checked).map(c => c.dataset.g), loc: fLoc.checked, area: fArea.value, sort: fSort.value, min: fMin.value }; }
 
 (async function main() {
   D = window.__DATA__ || await (await fetch('data.json?t=' + Date.now(), { cache: 'no-store' })).json();
@@ -452,7 +456,7 @@ function getF() { return { g: [...document.querySelectorAll('#filters [data-g]')
   document.getElementById('upd').textContent = `공고 ${D.updated} 기준 · 주소 확정 ${D.items.length}건${D.hiddenUnconf ? ` (주소 미확정 ${D.hiddenUnconf}건은 올리지 않음)` : ''}`;
   const areas = [...new Set(D.items.map(x => x.area).filter(Boolean))].sort();
   document.getElementById('fArea').innerHTML += areas.map(a => `<option>${esc(a)}</option>`).join('');
-  if (ST.f) { document.querySelectorAll('#filters [data-g]').forEach(c => c.checked = ST.f.g.includes(c.dataset.g)); fLoc.checked = ST.f.loc; fArea.value = ST.f.area || ''; fSort.value = ST.f.sort || 'grade'; }
+  if (ST.f) { document.querySelectorAll('#filters [data-g]').forEach(c => c.checked = ST.f.g.includes(c.dataset.g)); fLoc.checked = ST.f.loc; fArea.value = ST.f.area || ''; fSort.value = ST.f.sort || 'grade'; fMin.value = ST.f.min || '1e8'; }
   const useNaver = !/map=vworld/.test(location.search) && await loadNaver();
   if (useNaver) M = NaverA; else { await loadLeaflet(); M = LeafA; if (location.protocol.startsWith('http') && !/map=vworld/.test(location.search)) msg('네이버 지도 인증이 안 돼 브이월드 지도로 표시 중입니다(이 웹 주소를 네이버 지도 키에 등록하면 네이버 지도로 바뀝니다).'); }
   M.init(document.getElementById('map'));
