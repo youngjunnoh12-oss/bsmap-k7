@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>브릭샌드 서울 출점 판정 지도</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:13px;color:#222;background:#fff}
+#top{height:46px;display:flex;align-items:center;gap:16px;padding:0 14px;border-bottom:1px solid #ddd}
+#top h1{font-size:15px;margin:0;font-weight:700}
+#top .upd{color:#777;font-size:12px}
+#tabs{display:flex;gap:0;margin-left:auto}
+#tabs button{border:0;border-bottom:2px solid transparent;background:none;padding:13px 12px 11px;font-size:13px;cursor:pointer;color:#555}
+#tabs button.on{border-bottom-color:#222;color:#222;font-weight:700}
+#wrap{display:flex;height:calc(100% - 46px)}
+#side{width:460px;min-width:460px;border-right:1px solid #ddd;display:flex;flex-direction:column}
+#map{flex:none;width:calc(100% - 460px);height:100%;position:relative}
+.pane{display:none;flex:1;overflow:auto}
+.pane.on{display:flex;flex-direction:column}
+#filters{padding:8px 12px;border-bottom:1px solid #eee;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+#filters label{display:flex;align-items:center;gap:3px;cursor:pointer}
+select,input[type=number]{font:inherit;padding:2px 4px;border:1px solid #ccc;background:#fff}
+#cnt{color:#777;font-size:12px;padding:4px 12px;border-bottom:1px solid #eee}
+#list{flex:1;overflow:auto}
+.row{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid #f0f0f0;cursor:pointer}
+.row:hover{background:#faf7f3}
+.row.sel{background:#f4ede4}
+.g{width:24px;text-align:center;font-weight:700;font-size:15px;flex:none}
+.gS{color:#b3261e}.gA{color:#d06a00}.gB{color:#777}.gX{color:#bbb}.gQ{color:#bbb}
+.rb{flex:1;min-width:0}
+.rt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs{color:#666;font-size:12px;margin-top:2px}
+.rv{font-size:12px;margin-top:2px}
+.new{color:#b3261e;font-size:11px;margin-left:4px}
+#detail{display:none;flex-direction:column;overflow:auto;flex:1}
+#detail.on{display:flex}
+.dh{padding:10px 12px;border-bottom:1px solid #eee;display:flex;align-items:center;gap:8px}
+.dh button{border:1px solid #ccc;background:#fff;padding:3px 8px;cursor:pointer;font:inherit}
+.db{padding:4px 14px 20px}
+.db h2{font-size:15px;margin:10px 0 4px}
+.db h3{font-size:13px;margin:16px 0 6px;color:#444}
+.verdict{font-size:14px;font-weight:700;margin:6px 0}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee;padding:5px 4px;text-align:left;vertical-align:top}
+th{font-weight:600;color:#555;background:#fafafa}
+td.k{width:84px;color:#555}
+td.m{width:46px;font-weight:700}
+.ok{color:#1d7a3a}.mid{color:#b07800}.no{color:#b3261e}
+.num td{padding:4px}
+.num td:first-child{color:#555;width:150px}
+.note{color:#666;font-size:12px;line-height:1.55}
+a{color:#1a5fb4}
+.p{padding:10px 14px;line-height:1.6}
+.p p{margin:6px 0}
+.asm td{padding:6px 4px}
+.asm input{width:80px;text-align:right}
+#legend{position:absolute;right:10px;bottom:24px;background:#fff;border:1px solid #ccc;padding:8px 10px;font-size:12px;line-height:1.7;z-index:500}
+#legend span.d{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+#legend span.l{display:inline-block;width:16px;height:3px;margin-right:4px;vertical-align:3px}
+#mapmsg{position:absolute;left:10px;top:10px;background:#fff;border:1px solid #ccc;padding:6px 8px;font-size:12px;z-index:500;display:none}
+.pin{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);cursor:pointer}
+.pin.ap{border-style:dashed}
+.pin.big{width:20px;height:20px;box-shadow:0 0 0 2px #222}
+.slab{background:#fff;border:1px solid #888;padding:1px 4px;font-size:11px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="top">
+  <h1>브릭샌드 서울 출점 판정 지도</h1>
+  <span class="upd" id="upd"></span>
+  <div id="tabs">
+    <button data-p="pList" class="on">매물 판정</button>
+    <button data-p="pSeg">노릴 거리</button>
+    <button data-p="pAsm">가정값</button>
+    <button data-p="pVal">매장 검증</button>
+    <button data-p="pRun">점검 기록</button>
+    <button data-p="pHow">판정 방법</button>
+  </div>
+</div>
+<div id="wrap">
+  <div id="side">
+    <div class="pane on" id="pList">
+      <div id="listView" style="display:flex;flex-direction:column;flex:1;min-height:0">
+        <div id="filters">
+          <span>등급</span>
+          <label><input type="checkbox" data-g="S" checked>S</label>
+          <label><input type="checkbox" data-g="A" checked>A</label>
+          <label><input type="checkbox" data-g="B" checked>B</label>
+          <label><input type="checkbox" data-g="X">탈락</label>
+          <label><input type="checkbox" id="fLoc">주소 확정만</label>
+          <select id="fArea"><option value="">전체 권역</option></select>
+          <select id="fSort"><option value="grade">등급순</option><option value="new">최신순</option><option value="ratio">임대료 비율 낮은 순</option><option value="sales">예상 매출 높은 순</option></select>
+        </div>
+        <div id="cnt"></div>
+        <div id="list"></div>
+      </div>
+      <div id="detail"></div>
+    </div>
+    <div class="pane" id="pSeg"></div>
+    <div class="pane" id="pAsm"></div>
+    <div class="pane" id="pVal"></div>
+    <div class="pane" id="pRun"></div>
+    <div class="pane" id="pHow"></div>
+  </div>
+  <div id="map">
+    <div id="mapmsg"></div>
+    <div id="legend">
+      <div><span class="d" style="background:#b3261e"></span>S 바로 현장 확인</div>
+      <div><span class="d" style="background:#e07b00"></span>A 현장 볼 가치</div>
+      <div><span class="d" style="background:#999"></span>B 지켜보기·제외 권장</div>
+      <div><span class="d" style="background:#ddd"></span>탈락</div>
+      <div>점선 테두리 = 주소 미확정(역 위치)</div>
+      <div><span class="d" style="background:#fff;border:2px solid #333"></span>기존 매장, 원 150m·350m</div>
+      <div><span class="l" style="background:#2b6cb0"></span>노릴 거리</div>
+    </div>
+  </div>
+</div>
+<script>
+const NAVER_KEY = 'p1muv43c4v';
+const GC = {S:'#b3261e',A:'#e07b00',B:'#999',X:'#ddd','?':'#ddd'};
+const GO = {S:0,A:1,B:2,X:3,'?':4};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const man = v => v == null ? '-' : Math.abs(v) >= 1e8 ? (Math.round(v / 1e7) / 10) + '억' : Math.round(v / 1e4).toLocaleString('ko-KR') + '만';
+const pct = v => v == null ? '-' : Math.round(v * 100) + '%';
+const naverAt = (lat, lon) => `https://map.naver.com/p?c=${lon.toFixed(6)},${lat.toFixed(6)},18,0,0,0,dh`;
+const LS = 'bricksand_owner_v1';
+let D, A, ST = {}, M, selId = null;
+try { ST = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) {}
+const save = () => localStorage.setItem(LS, JSON.stringify(ST));
+
+// ---------- 가정값 반영 재계산
+function recalc(x) {
+  if (!x.est) return x;
+  const k = 1 + (A.salesAdj || 0) / 100;
+  const mid = x.est.mid * k, lo = x.est.lo * k, hi = x.est.hi * k;
+  const r = { mid, lo, hi };
+  if (x.rentAll != null) {
+    r.ratio = x.rentAll / mid;
+    const labor = mid * A.laborRate / 100 + A.laborFix * 1e4;
+    r.pm = mid * (1 - A.cogs / 100 - A.other / 100) - labor - x.rentAll;
+    r.fit = ((x.py || 20) * A.fitPerPy + A.fitBase) * 1e4 + (x.key || 0) + (x.deposit && A.incDeposit ? x.deposit : 0);
+    r.payback = r.pm > 0 ? r.fit / r.pm : null;
+  }
+  const ax = x.axes.map(a => a.slice());
+  if (r.ratio != null) { ax[2][1] = r.ratio <= A.good / 100 ? 'ok' : r.ratio <= A.cap / 100 ? 'mid' : 'no'; ax[2][2] = `예상 월매출 ${man(lo)}~${man(hi)} · 임대료 비율 ${pct(r.ratio)}`; }
+  const nOk = ax.filter(a => a[1] === 'ok').length, nNo = ax.filter(a => a[1] === 'no').length;
+  let g = nOk === 3 ? 'S' : (nOk === 2 && nNo === 0) ? 'A' : 'B';
+  if (x.gate.some(q => q[1] === 'no')) g = 'X';
+  if (x.loc !== '확정' && g === 'S') g = 'A';
+  if (x.capNote && (g === 'S' || g === 'A')) g = 'B';
+  r.grade = g; r.axes = ax;
+  r.verdict = g === 'X' ? '탈락' : x.loc !== '확정' ? (g === 'B' ? '지켜보기' : '주소 확인 먼저') : g === 'S' ? '바로 현장 확인' : g === 'A' ? '현장 볼 가치 있음' : (ax[2][1] === 'no' || ax[0][1] === 'no') ? '제외 권장' : '지켜보기';
+  return Object.assign({}, x, r);
+}
+const V = () => D.items.map(x => x.est ? recalc(x) : x);
+
+// ---------- 지도 어댑터 (네이버 우선, 실패 시 브이월드)
+const NaverA = {
+  init(el) { const n = naver.maps; this.n = n; this.map = new n.Map(el, { center: new n.LatLng(37.54, 126.99), zoom: 12, zoomControl: true, zoomControlOptions: { position: n.Position.TOP_RIGHT } }); },
+  pin(lat, lon, html, onClick, z) { const n = this.n; const m = new n.Marker({ position: new n.LatLng(lat, lon), map: this.map, icon: { content: html, anchor: new n.Point(9, 9) }, zIndex: z || 1 }); n.Event.addListener(m, 'click', onClick); return m; },
+  circle(lat, lon, r, o) { const n = this.n; return new n.Circle({ map: this.map, center: new n.LatLng(lat, lon), radius: r, strokeColor: o.c, strokeOpacity: .8, strokeWeight: 1, strokeStyle: o.dash ? 'shortdash' : 'solid', fillColor: o.c, fillOpacity: o.f || 0, clickable: false }); },
+  line(pts, o, onClick) { const n = this.n; const p = new n.Polyline({ map: this.map, path: pts.map(q => new n.LatLng(q[1], q[0])), strokeColor: o.c, strokeWeight: o.w, strokeOpacity: o.op || .75, clickable: !!onClick }); if (onClick) n.Event.addListener(p, 'click', onClick); return p; },
+  label(lat, lon, text) { const n = this.n; return new n.Marker({ position: new n.LatLng(lat, lon), map: this.map, icon: { content: `<div class="slab">${esc(text)}</div>`, anchor: new n.Point(-8, 22) }, clickable: false }); },
+  remove(h) { h && h.setMap(null); },
+  fly(lat, lon, z) { this.map.morph(new this.n.LatLng(lat, lon), z || 17); },
+  style(h, o) { h.setOptions({ strokeColor: o.c, strokeWeight: o.w, strokeOpacity: o.op || .75 }); },
+};
+const LeafA = {
+  init(el) { this.map = L.map(el, { zoomControl: true }).setView([37.54, 126.99], 12); L.tileLayer('https://xdworld.vworld.kr/2d/white/service/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 18, minZoom: 7, attribution: '© 브이월드(국토교통부)' }).addTo(this.map); },
+  pin(lat, lon, html, onClick, z) { const m = L.marker([lat, lon], { icon: L.divIcon({ html, className: '', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: (z || 1) * 100 }).addTo(this.map); m.on('click', onClick); return m; },
+  circle(lat, lon, r, o) { return L.circle([lat, lon], { radius: r, color: o.c, weight: 1, opacity: .8, dashArray: o.dash ? '4 4' : null, fillColor: o.c, fillOpacity: o.f || 0, interactive: false }).addTo(this.map); },
+  line(pts, o, onClick) { const p = L.polyline(pts.map(q => [q[1], q[0]]), { color: o.c, weight: o.w, opacity: o.op || .75, interactive: !!onClick }).addTo(this.map); if (onClick) p.on('click', onClick); return p; },
+  label(lat, lon, text) { return L.marker([lat, lon], { icon: L.divIcon({ html: `<div class="slab">${esc(text)}</div>`, className: '', iconAnchor: [-8, 22] }), interactive: false }).addTo(this.map); },
+  remove(h) { h && h.remove(); },
+  fly(lat, lon, z) { this.map.flyTo([lat, lon], z || 17, { duration: .6 }); },
+  style(h, o) { h.setStyle({ color: o.c, weight: o.w, opacity: o.op || .75 }); },
+};
+function loadNaver() {
+  return new Promise(res => {
+    if (!location.protocol.startsWith('http')) return res(false);
+    let done = false;
+    window.navermap_authFailure = () => { if (!done) { done = true; res(false); } else msg('네이버 지도 인증 실패: 이 웹 주소를 네이버 지도 키에 등록해야 합니다. 브이월드 지도로 보려면 새로고침 후 주소 끝에 ?map=vworld 를 붙이세요.'); };
+    const s = document.createElement('script'); s.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + NAVER_KEY;
+    s.onload = () => setTimeout(() => { if (!done) { done = true; res(true); } }, 300); s.onerror = () => { done = true; res(false); };
+    document.head.appendChild(s); setTimeout(() => { if (!done) { done = true; res(false); } }, 8000);
+  });
+}
+function loadLeaflet() { return new Promise(res => { const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload = () => res(true); document.head.appendChild(s); }); }
+function msg(t) { const m = document.getElementById('mapmsg'); m.textContent = t; m.style.display = t ? 'block' : 'none'; }
+
+// ---------- 지도 그리기
+let pins = new Map(), segLines = new Map();
+function drawStatic() {
+  for (const s of D.stores) {
+    M.pin(s.lat, s.lon, `<div class="pin" title="${esc(s.name)}" style="background:#fff;border:3px solid #333;width:16px;height:16px"></div>`, () => {}, 5);
+    M.label(s.lat, s.lon, s.name);
+    if (!s.factory) { M.circle(s.lat, s.lon, 150, { c: '#333', f: .05 }); M.circle(s.lat, s.lon, 350, { c: '#333', dash: true }); }
+  }
+  for (const g of D.segments) { const hs = g.lines.map(l => M.line(l, { c: '#2b6cb0', w: 5, op: .45 }, () => showSeg(g.id))); segLines.set(g.id, hs); }
+}
+function drawPins(list) {
+  for (const h of pins.values()) M.remove(h); pins.clear();
+  for (const x of list) {
+    if (x.lat == null) continue;
+    const big = x.id === selId;
+    const html = `<div class="pin${x.approx ? ' ap' : ''}${big ? ' big' : ''}" title="${esc(x.grade + ' ' + x.title)}" style="background:${GC[x.grade]}"></div>`;
+    pins.set(x.id, M.pin(x.lat, x.lon, html, () => select(x.id, false), big ? 50 : (4 - GO[x.grade]) + 10));
+  }
+}
+
+// ---------- 목록
+function filtered() {
+  const gs = [...document.querySelectorAll('#filters [data-g]')].filter(c => c.checked).map(c => c.dataset.g);
+  const loc = document.getElementById('fLoc').checked, ar = document.getElementById('fArea').value, so = document.getElementById('fSort').value;
+  let L = V().filter(x => (gs.includes(x.grade) || (x.grade === '?' && gs.includes('X'))) && (!loc || x.loc === '확정') && (!ar || x.area === ar));
+  const nz = v => v == null ? 9 : v;
+  L.sort((a, b) => so === 'new' ? (b.first || '').localeCompare(a.first || '') || GO[a.grade] - GO[b.grade]
+    : so === 'ratio' ? nz(a.ratio) - nz(b.ratio)
+    : so === 'sales' ? (b.mid || 0) - (a.mid || 0)
+    : GO[a.grade] - GO[b.grade] || (a.loc === '확정' ? 0 : 1) - (b.loc === '확정' ? 0 : 1) || nz(a.ratio) - nz(b.ratio));
+  return L;
+}
+function renderList() {
+  const L = filtered(), last = D.runs.length ? D.runs[D.runs.length - 1].date : '';
+  document.getElementById('cnt').textContent = `${L.length}건 표시 · 전체 ${D.items.length}건`;
+  document.getElementById('list').innerHTML = L.map(x => `<div class="row${x.id === selId ? ' sel' : ''}" data-id="${x.id}">
+    <div class="g g${x.grade === '?' ? 'Q' : x.grade}">${x.grade === 'X' ? '-' : x.grade}</div>
+    <div class="rb"><div class="rt">${esc(x.title)}${x.first === last ? '<span class="new">새로</span>' : ''}</div>
+    <div class="rs">${esc(x.area || '')} · ${x.loc === '확정' ? '주소 확정' : '주소 미확정'} · ${esc(x.first || '')}</div>
+    <div class="rv"><b>${esc(x.verdict)}</b>${x.mid ? ` · 예상 월매출 ${man(x.lo)}~${man(x.hi)}` : ''}${x.ratio != null ? ` · 임대료 비율 ${pct(x.ratio)}` : ''}</div></div></div>`).join('') || '<div class="p">조건에 맞는 매물이 없습니다.</div>';
+  drawPins(L);
+}
+document.getElementById('list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) select(r.dataset.id, true); });
+
+// ---------- 상세
+function select(id, fly) {
+  selId = id; const x = V().find(z => z.id === id); if (!x) return;
+  showTab('pList');
+  document.getElementById('listView').style.display = 'none';
+  const el = document.getElementById('detail'); el.classList.add('on');
+  const cls = v => v === 'ok' ? 'ok' : v === 'mid' ? 'mid' : 'no';
+  const mark = v => v === 'ok' ? '충족' : v === 'mid' ? '확인' : '미달';
+  const gmark = v => v === 'ok' ? '통과' : v === 'mid' ? '확인' : '탈락';
+  el.innerHTML = `<div class="dh"><button id="back">목록으로</button><span class="g g${x.grade === '?' ? 'Q' : x.grade}">${x.grade === 'X' ? '탈락' : x.grade}</span><span>${esc(x.area || '')}</span></div>
+  <div class="db">
+    <h2>${esc(x.title)}</h2>
+    <div class="note">${esc(x.addr || '')}${x.jibun ? ' (' + esc(x.jibun) + ')' : ''}${x.approx ? ` · 주소 미확정, 지도 위치는 ${esc(x.station)}역 임시${x.approxD ? `, 본문 기준 역에서 약 ${x.approxD}m` : ''}` : ''}</div>
+    <div class="verdict">${esc(x.verdict)}</div>
+    ${x.capNote ? `<div class="note">${esc(x.capNote)}</div>` : ''}
+    <h3>관문 (하나라도 탈락이면 제외)</h3>
+    <table>${x.gate.map(g => `<tr><td class="k">${esc(g[0])}</td><td class="m ${cls(g[1])}">${gmark(g[1])}</td><td>${esc(g[2])}</td></tr>`).join('')}</table>
+    ${x.axes ? `<h3>3축 (S = 셋 다 충족, A = 둘 충족 + 하나 확인)</h3>
+    <table>${x.axes.map(a => `<tr><td class="k">${esc(a[0])}</td><td class="m ${cls(a[1])}">${mark(a[1])}</td><td>${esc(a[2])}</td></tr>`).join('')}</table>` : ''}
+    ${x.mid ? `<h3>숫자 (가정값 탭에서 조정)</h3>
+    <table class="num">
+      <tr><td>예상 월매출</td><td>${man(x.lo)} ~ ${man(x.hi)} (가운데 ${man(x.mid)})</td></tr>
+      <tr><td>추정 근거</td><td>${esc(x.est.type)}형, 닮은 매장 ${esc(x.est.analog)} · ${esc(x.est.why)} · 자리: ${esc(x.spot)}</td></tr>
+      <tr><td>월세 + 관리비</td><td>${x.rentAll != null ? man(x.rentAll) + (x.mgmt == null && !x.mgmtIncl ? ' (관리비 미기재)' : '') : '미기재'}</td></tr>
+      <tr><td>임대료 비율</td><td>${pct(x.ratio)} <span class="note">(10% 이하 좋음, 15% 넘으면 A 불가)</span></td></tr>
+      <tr><td>예상 월 영업이익</td><td>${x.pm != null ? man(x.pm) : '-'}</td></tr>
+      <tr><td>초기 투자</td><td>${x.fit != null ? man(x.fit) : '-'} <span class="note">(인테리어·설비${x.key ? ' + 권리금' : ''}${A.incDeposit ? ' + 보증금' : ''})</span></td></tr>
+      <tr><td>투자 회수</td><td>${x.payback != null ? Math.round(x.payback * 10) / 10 + '개월' : '-'}</td></tr>
+      <tr><td>평수</td><td>${x.py ? x.py + '평' : '미기재'}${x.m2 && /^[\d.]+$/.test(String(x.m2)) ? ' (' + x.m2 + '㎡)' : ''}</td></tr>
+    </table>
+    <div class="note" style="margin-top:6px">예상 매출은 기존 매장 실적을 기준으로 한 추정이라 오차가 큽니다(매장 검증 탭 참고). 문 앞 통행을 직접 세어 보는 것이 가장 정확합니다.</div>` : ''}
+    <h3>다음 할 일</h3><div>${esc(x.next || '-')}</div>
+    <h3>공고 내용</h3>
+    <table class="num">
+      <tr><td>조건</td><td>${esc(x.cond || '-')}</td></tr>
+      <tr><td>계약기간</td><td>${esc(x.term || '-')}</td></tr>
+      ${x.deadline ? `<tr><td>마감</td><td>${esc(x.deadline)}</td></tr>` : ''}
+      <tr><td>출처</td><td>${esc(x.src || '-')}${x.kind ? ' · ' + esc(x.kind) : ''}</td></tr>
+      <tr><td>처음 발견</td><td>${esc(x.first || '-')}${(x.updates || []).length ? ' · 변경 ' + x.updates.map(u => esc(typeof u === 'string' ? u : (u.date || '') + ' ' + (u.text || ''))).join(', ') : ''}</td></tr>
+      ${x.nearStore ? `<tr><td>가장 가까운 매장</td><td>${esc(x.nearStore.name)} ${x.nearStore.d.toLocaleString()}m</td></tr>` : ''}
+      ${x.seg ? `<tr><td>노릴 거리</td><td>${esc(x.seg.label)} (${x.seg.d}m)</td></tr>` : ''}
+    </table>
+    ${x.note ? `<div class="note" style="margin-top:6px">${esc(x.note)}</div>` : ''}
+    <div style="margin-top:10px">${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">원문 보기</a> · ` : ''}${x.lat != null ? `<a href="${naverAt(x.lat, x.lon)}" target="_blank" rel="noopener">네이버 지도에서 보기</a>` : ''}${x.sheetRow ? ` · 시트 ${x.sheetRow}행` : ''}</div>
+  </div>`;
+  document.getElementById('back').onclick = () => { selId = null; el.classList.remove('on'); document.getElementById('listView').style.display = 'flex'; renderList(); };
+  renderListPinsOnly();
+  if (fly !== false && x.lat != null) M.fly(x.lat, x.lon, 17);
+}
+function renderListPinsOnly() { drawPins(filtered()); }
+
+// ---------- 노릴 거리
+function renderSeg() {
+  const its = V();
+  const byArea = {}; D.segments.forEach(g => (byArea[g.area] = byArea[g.area] || []).push(g));
+  document.getElementById('pSeg').innerHTML = `<div class="p"><p>브릭샌드가 들어가면 좋은 거리 구간입니다. 매물이 이 선 위(45m 이내)에 있으면 유동 축에서 가산합니다. 지도에서 파란 선을 누르면 해당 구간이 강조됩니다.</p></div>
+  <table style="margin:0 14px;width:calc(100% - 28px)"><tr><th>권역 · 구간</th><th>유형</th><th>매물</th></tr>
+  ${D.segments.map(g => { const n = its.filter(x => x.seg && x.seg.id === g.id && x.grade !== 'X').length;
+    return `<tr data-s="${g.id}" style="cursor:pointer"><td><b>${esc(g.label)}</b><div class="note">${esc(g.area)} · ${esc(g.why || '')}</div></td><td>${esc(g.dtype || '')}</td><td>${n || '-'}</td></tr>`; }).join('')}</table>`;
+  document.querySelectorAll('#pSeg tr[data-s]').forEach(r => r.onclick = () => showSeg(r.dataset.s));
+}
+let segSel = null;
+function showSeg(id) {
+  if (segSel) (segLines.get(segSel) || []).forEach(h => M.style(h, { c: '#2b6cb0', w: 5, op: .45 }));
+  segSel = id; (segLines.get(id) || []).forEach(h => M.style(h, { c: '#0b3d91', w: 8, op: .9 }));
+  const g = D.segments.find(s => s.id === id); if (g) M.fly(g.lat, g.lon, 16);
+  document.querySelectorAll('#pSeg tr[data-s]').forEach(r => r.style.background = r.dataset.s === id ? '#f4ede4' : '');
+}
+
+// ---------- 가정값
+const ADEF = { cogs: 30, other: 10, laborRate: 15, laborFix: 500, fitPerPy: 300, fitBase: 3000, salesAdj: 0, good: 10, cap: 15, incDeposit: false };
+function renderAsm() {
+  const row = (k, label, unit, note) => `<tr><td>${label}</td><td><input type="number" data-a="${k}" value="${A[k]}" step="any"> ${unit}</td><td class="note">${note}</td></tr>`;
+  document.getElementById('pAsm').innerHTML = `<div class="p"><p>업계 평균으로 넣어 둔 기본값입니다. 바꾸면 이 브라우저에만 저장되고 매물 판정과 숫자가 바로 다시 계산됩니다.</p></div>
+  <table class="asm" style="margin:0 14px;width:calc(100% - 28px)">
+  <tr><th>항목</th><th>값</th><th>설명</th></tr>
+  ${row('cogs', '원가율', '%', '재료·포장. 매출 대비')}
+  ${row('other', '카드·기타 비용', '%', '카드수수료, 소모품, 공과금')}
+  ${row('laborRate', '인건비율', '%', '매출 대비, 아래 최저액보다 작으면 최저액 적용')}
+  ${row('laborFix', '인건비 최저', '만원/월', '1인 상주 최소')}
+  ${row('fitPerPy', '평당 인테리어', '만원', '설비 포함')}
+  ${row('fitBase', '기본 설비', '만원', '오븐·쇼케이스 등 평수와 무관한 비용')}
+  ${row('salesAdj', '예상 매출 보정', '%', '모든 매물 예상 매출을 일괄 올리거나 내림')}
+  ${row('good', '임대료 비율 좋음', '% 이하', '이하이면 월세 효율 충족')}
+  ${row('cap', '임대료 비율 상한', '% 초과', '넘으면 월세 효율 미달, A 불가')}
+  <tr><td>보증금 포함</td><td><input type="checkbox" data-a="incDeposit" ${A.incDeposit ? 'checked' : ''}></td><td class="note">초기 투자와 회수기간에 보증금도 넣기</td></tr>
+  </table>
+  <div class="p"><button id="aReset" style="border:1px solid #ccc;background:#fff;padding:4px 10px;cursor:pointer;font:inherit">기본값으로</button></div>`;
+  document.querySelectorAll('#pAsm [data-a]').forEach(i => i.onchange = () => { A[i.dataset.a] = i.type === 'checkbox' ? i.checked : (parseFloat(i.value) || 0); ST.asm = A; save(); renderList(); renderSeg(); });
+  document.getElementById('aReset').onclick = () => { A = { ...ADEF }; ST.asm = A; save(); renderAsm(); renderList(); };
+}
+
+// ---------- 매장 검증
+function renderVal() {
+  document.getElementById('pVal').innerHTML = `<div class="p"><p>같은 계산식을 기존 매장 자리에 그대로 적용해, 실제 매출과 얼마나 맞는지 본 결과입니다. 매출 금액은 공개하지 않고 차이(%)와 순위만 보여 줍니다.</p></div>
+  <table style="margin:0 14px;width:calc(100% - 28px)"><tr><th>매장</th><th>유형</th><th>예측 차이</th><th>순위 (예측/실제)</th></tr>
+  ${D.validation.map(v => `<tr><td>${esc(v.name)}<div class="note">${esc(v.place)}</div></td><td>${esc(v.type)}</td><td>${v.isBase ? '기준 매장' : (v.err > 0 ? '+' : '') + v.err + '%'}</td><td>${v.rp} / ${v.ra}</td></tr>`).join('')}</table>
+  <div class="p note"><p>기준 매장(명동점·강남역점·종각점)은 각 유형의 기준이라 차이가 0에 가깝습니다. 나머지 다섯 곳은 차이가 -52%~+63%로 큽니다. 서울역·마곡처럼 역사·몰 안 매장은 실제가 더 높고, 여의도·인사동·성수처럼 오피스·관광 계수에 기대는 곳은 실제가 더 낮게 나옵니다.</p><p>그래서 예상 매출은 순위를 가르는 참고값으로만 쓰고, S·A 후보는 반드시 현장 통행을 직접 확인해야 합니다. 매출 기준 기간: ${esc(D.model.sales_period)}.</p></div>`;
+}
+function renderRun() {
+  document.getElementById('pRun').innerHTML = `<div class="p"><p>매일 오전 9시 점검 결과입니다. 점검은 찾기·기록·알림만 하고, 응찰·문의·연락은 하지 않습니다.</p></div>
+  <table style="margin:0 14px;width:calc(100% - 28px)"><tr><th>날짜</th><th>결과</th></tr>
+  ${[...D.runs].reverse().map(r => `<tr><td style="white-space:nowrap">${esc(r.date)}<div class="note">${esc(r.run || '')}</div></td><td>${esc(r.result || '')}${r.added ? `<div class="note">추가: ${esc(r.added)}</div>` : ''}${r.missed ? `<div class="note">확인 못 함: ${esc(r.missed)}</div>` : ''}</td></tr>`).join('')}</table>`;
+}
+function renderHow() {
+  document.getElementById('pHow').innerHTML = `<div class="p">
+  <p><b>판정 순서</b>는 관문 → 3축 → 등급입니다.</p>
+  <p><b>관문</b>: 식음료 불가, 지하·2층 이상(반지하 포함), 단기 계약, 기존 매장 150m 이내(같은 상권)는 바로 탈락입니다. 기존 매장 150~350m는 같은 상권인지 판단이 필요하다고 표시합니다. 주소가 확정되지 않은 매물은 S가 될 수 없습니다.</p>
+  <p><b>3축</b></p>
+  <p>① 유동: 1층 대로변·코너인지, 노릴 거리 위인지, 큰 역(하루 10만 명 이상) 출구에서 250m 이내인지(오피스형은 450m).</p>
+  <p>② 선물 수요: 관광형은 상권 계수(명동=1), 이동객형은 역 하루 승하차, 오피스형은 반경 500m 직장인 수로 봅니다.</p>
+  <p>③ 월세 효율: (월세+관리비) ÷ 예상 월매출. 10% 이하면 충족, 15%를 넘으면 미달입니다.</p>
+  <p><b>등급</b>: S = 세 축 모두 충족, A = 두 축 충족 + 한 축 확인 필요, 나머지 B. 종각·왕십리·영등포와 단기 계약은 기본 B 이하입니다.</p>
+  <p><b>예상 월매출</b>은 유형별 기준 매장(관광=명동점, 이동객=강남역점, 오피스=종각점)의 실매출에 상권 크기(제곱근으로 완만하게), 역까지 거리, 자리(대로변·코너·이면·골목·건물 안), 평수를 곱해 세 가지를 계산하고 가장 큰 값을 씁니다. 범위는 ±25%입니다.</p>
+  <p class="note">데이터: 공고·매물은 매일 점검 루틴이 모은 것, 역 승하차는 서울교통공사 공개 데이터, 직장인 수는 공개 통계, 거리 선은 OpenStreetMap입니다. 네이버부동산은 자동 수집 금지 안내에 따라 점검 대상에서 뺐습니다.</p></div>`;
+}
+
+// ---------- 탭
+function showTab(p) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  document.querySelectorAll('.pane').forEach(e => e.classList.toggle('on', e.id === p));
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.p));
+['fLoc', 'fArea', 'fSort'].forEach(id => document.getElementById(id).onchange = () => { ST.f = getF(); save(); renderList(); });
+document.querySelectorAll('#filters [data-g]').forEach(c => c.onchange = () => { ST.f = getF(); save(); renderList(); });
+function getF() { return { g: [...document.querySelectorAll('#filters [data-g]')].filter(c => c.checked).map(c => c.dataset.g), loc: fLoc.checked, area: fArea.value, sort: fSort.value }; }
+
+(async function main() {
+  D = window.__DATA__ || await (await fetch('data.json?t=' + Date.now(), { cache: 'no-store' })).json();
+  A = Object.assign({}, ADEF, ST.asm || {});
+  document.getElementById('upd').textContent = `공고 ${D.updated} 기준 · ${D.items.length}건`;
+  const areas = [...new Set(D.items.map(x => x.area).filter(Boolean))].sort();
+  document.getElementById('fArea').innerHTML += areas.map(a => `<option>${esc(a)}</option>`).join('');
+  if (ST.f) { document.querySelectorAll('#filters [data-g]').forEach(c => c.checked = ST.f.g.includes(c.dataset.g)); fLoc.checked = ST.f.loc; fArea.value = ST.f.area || ''; fSort.value = ST.f.sort || 'grade'; }
+  const useNaver = !/map=vworld/.test(location.search) && await loadNaver();
+  if (useNaver) M = NaverA; else { await loadLeaflet(); M = LeafA; if (location.protocol.startsWith('http') && !/map=vworld/.test(location.search)) msg('네이버 지도를 불러오지 못해 브이월드 지도로 표시합니다.'); }
+  M.init(document.getElementById('map'));
+  setTimeout(() => { if (M === NaverA) M.map.autoResize(); else M.map.invalidateSize(); }, 200);
+  new ResizeObserver(() => { if (M === NaverA) M.map.autoResize(); else M.map.invalidateSize(); }).observe(document.getElementById('map'));
+  drawStatic(); renderList(); renderSeg(); renderAsm(); renderVal(); renderRun(); renderHow();
+  const h = location.hash.slice(1); if (h && D.items.some(x => x.id === h)) select(h, true);
+})();
+</script>
+</body>
+</html>
