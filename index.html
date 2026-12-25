@@ -63,7 +63,9 @@ a{color:#1a5fb4}
 #legend span.l{display:inline-block;width:16px;height:3px;margin-right:4px;vertical-align:3px}
 #pano{position:absolute;left:0;top:0;right:0;height:58%;z-index:600;display:none;background:#eee;border-bottom:2px solid #222}
 #panoBar{position:absolute;left:0;right:0;top:0;height:34px;z-index:700;display:none;background:#fff;border-bottom:1px solid #ccc;padding:6px 10px;font-size:12px;align-items:center;gap:10px}
-#panoBar button{border:1px solid #ccc;background:#fff;padding:2px 8px;cursor:pointer;font:inherit;margin-left:auto}
+#panoBar button{border:1px solid #888;background:#fff;padding:2px 10px;cursor:pointer;font:inherit;font-weight:bold;flex:none}
+#panoBar a{flex:none}
+#panoTxt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#555}
 .btns{display:flex;gap:8px;margin:8px 0 4px}
 .btns button,.btns .btn{font:inherit;font-size:13px;padding:6px 12px;border:1px solid #888;background:#fff;color:#222;cursor:pointer;text-decoration:none;border-radius:2px}
 .btns button:hover,.btns .btn:hover{background:#f2f2f2}
@@ -121,7 +123,7 @@ a{color:#1a5fb4}
   </div>
   <div id="mapwrap">
   <div id="map"></div>
-    <div id="panoBar"><span id="panoTxt"></span><a id="panoLink" target="_blank" rel="noopener" style="display:none">네이버 지도 거리뷰로 크게 열기</a><button id="panoClose">거리뷰 닫기</button></div>
+    <div id="panoBar"><button id="panoClose">✕ 거리뷰 닫기</button><a id="panoLink" target="_blank" rel="noopener" style="display:none">네이버 지도 거리뷰로 크게 열기</a><span id="panoTxt"></span></div>
     <div id="pano"></div>
     <div id="mapmsg"></div>
     <div id="legend">
@@ -335,7 +337,7 @@ function select(id, fly) {
   
   el.querySelectorAll('.ph img').forEach(im => im.onclick = () => { document.getElementById('lbImg').src = im.src; document.getElementById('lb').style.display = 'flex'; });
   if (x.lat != null) panoLinkFor(x).then(u => { const a = document.getElementById('svExt'); if (a && u) a.href = u; });
-  document.getElementById('back').onclick = () => { selId = null; el.classList.remove('on'); document.getElementById('listView').style.display = 'flex'; renderList(); };
+  document.getElementById('back').onclick = () => { if (typeof closePano === 'function') closePano(); selId = null; el.classList.remove('on'); document.getElementById('listView').style.display = 'flex'; renderList(); };
   renderListPinsOnly();
   if (fly !== false && x.lat != null) M.fly(x.lat, x.lon, 17);
 }
@@ -369,7 +371,9 @@ function openPano(x) {
   naver.maps.Event.addListener(PANO, 'pano_status', s => { if (s !== 'OK') txt.textContent = '이 근처는 거리뷰가 없습니다.'; });
 }
 document.getElementById('lb').onclick = () => { document.getElementById('lb').style.display = 'none'; };
-document.getElementById('panoClose').onclick = () => { document.getElementById('panoBar').style.display = 'none'; document.getElementById('pano').style.display = 'none'; if (PANO) { try { PANO.destroy(); } catch (e) {} PANO = null; document.getElementById('pano').innerHTML = ''; } };
+const closePano = () => { document.getElementById('panoBar').style.display = 'none'; document.getElementById('pano').style.display = 'none'; if (PANO) { try { PANO.destroy(); } catch (e) {} PANO = null; document.getElementById('pano').innerHTML = ''; } };
+document.getElementById('panoClose').onclick = closePano;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('pano').style.display !== 'none') closePano(); });
 
 // ---------- 노릴 거리
 function renderSeg() {
