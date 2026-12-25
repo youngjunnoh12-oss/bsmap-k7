@@ -149,15 +149,34 @@ function recalc(x) {
   const ax = x.axes.map(a => a.slice());
   if (r.ratio != null) { ax[2][1] = r.ratio <= A.good / 100 ? 'ok' : r.ratio <= A.cap / 100 ? 'mid' : 'no'; ax[2][2] = `예상 월매출 ${man(lo)}~${man(hi)} · 임대료 비율 ${pct(r.ratio)}`; }
   const nOk = ax.filter(a => a[1] === 'ok').length, nNo = ax.filter(a => a[1] === 'no').length;
-  let g = nOk === 3 ? 'S' : (nOk === 2 && nNo === 0) ? 'A' : 'B';
+  let g = (ax[0][1] === 'ok' && ax[1][1] === 'ok' && ax[2][1] !== 'no' && r.ratio != null) ? 'S' : (nOk === 2 && nNo === 0) ? 'A' : 'B';
   if (x.gate.some(q => q[1] === 'no')) g = 'X';
   if (x.loc !== '확정' && g === 'S') g = 'A';
   if (x.capNote && (g === 'S' || g === 'A')) g = 'B';
-  r.grade = g; r.axes = ax;
+  r.grade = g; r.baseGrade = g; r.axes = ax;
   r.verdict = g === 'X' ? '탈락' : x.loc !== '확정' ? (g === 'B' ? '지켜보기' : '주소 확인 먼저') : g === 'S' ? '바로 현장 확인' : g === 'A' ? '현장 볼 가치 있음' : (ax[2][1] === 'no' || ax[0][1] === 'no') ? '제외 권장' : '지켜보기';
   return Object.assign({}, x, r);
 }
-const V = () => D.items.map(x => x.est ? recalc(x) : x);
+function groupAdjust(items) {
+  const by = {}; items.forEach(x => (by[x.group] = by[x.group] || []).push(x));
+  for (const [gname, L] of Object.entries(by)) {
+    const live = L.filter(x => x.baseGrade !== 'X' && x.baseGrade !== '?' && x.est).sort((a, b) => GO[a.baseGrade] - GO[b.baseGrade] || (a.loc === '확정' ? 0 : 1) - (b.loc === '확정' ? 0 : 1) || b.mid - a.mid);
+    live.forEach((x, i) => { x.groupRank = i + 1; }); const top = live[0];
+    for (const x of L) {
+      x.grade = x.baseGrade; x.groupNote = null;
+      if (x.grade === 'X' || x.grade === '?') continue;
+      if (x.groupHasStore && !x.groupSpecial) { x.grade = 'X'; x.groupNote = `이미 매장이 있는 상권(${gname})이라 제외(1상권 1매장)`; continue; }
+      if (x.groupHasStore && x.groupSpecial) { if (x.grade !== 'S') { x.grade = 'B'; x.groupNote = `특수상권(${gname}) 추가 출점은 정말 좋은 자리(S)만 검토`; } else x.groupNote = `특수상권(${gname}) 추가 출점 후보`; continue; }
+      if (x === top) { x.groupNote = live.length > 1 ? `${gname} 1순위(같은 상권 ${live.length}곳 중 가장 좋은 자리)` : `${gname} 유일 후보`; continue; }
+      if (x.grade === 'S') x.grade = 'A';
+      if (GO[x.grade] <= GO[top.grade]) x.grade = top.grade === 'S' ? 'A' : 'B';
+      x.groupNote = `${gname} ${x.groupRank}순위. 이 상권엔 1곳만 내므로 1순위(${top.id} ${String(top.title).slice(0, 18)})의 대안`;
+    }
+  }
+  items.forEach(x => { const ax = x.axes || []; const g = x.grade; x.verdict = g === 'X' ? '탈락' : x.loc !== '확정' ? (g === 'B' ? '지켜보기' : '주소 확인 먼저') : g === 'S' ? '바로 현장 확인' : g === 'A' ? '현장 볼 가치 있음' : ((ax[2] && ax[2][1] === 'no') || (ax[0] && ax[0][1] === 'no')) ? '제외 권장' : '지켜보기'; });
+  return items;
+}
+const V = () => groupAdjust(D.items.map(x => x.est ? recalc(x) : Object.assign({}, x, { baseGrade: x.baseGrade || x.grade })));
 
 // ---------- 지도 어댑터 (네이버 우선, 실패 시 브이월드)
 const NaverA = {
@@ -233,7 +252,7 @@ function renderList() {
     <div class="g g${x.grade === '?' ? 'Q' : x.grade}">${x.grade === 'X' ? '-' : x.grade}</div>
     <div class="rb"><div class="rt">${esc(x.title)}${x.first === last ? '<span class="new">새로</span>' : ''}</div>
     <div class="rs">${esc(x.area || '')} · ${x.loc === '확정' ? '주소 확정' : '주소 미확정'} · ${esc(x.first || '')}</div>
-    <div class="rv"><b>${esc(x.verdict)}</b>${x.mid ? ` · 예상 월매출 ${man(x.lo)}~${man(x.hi)}` : ''}${x.ratio != null ? ` · 임대료 비율 ${pct(x.ratio)}` : ''}</div></div></div>`).join('') || '<div class="p">조건에 맞는 매물이 없습니다.</div>';
+    <div class="rv"><b>${esc(x.verdict)}</b>${x.groupRank === 1 && x.grade !== 'X' && !x.groupHasStore ? ' · ' + esc(x.group) + ' 1순위' : ''}${x.mid ? ` · 예상 월매출 ${man(x.lo)}~${man(x.hi)}` : ''}${x.ratio != null ? ` · 임대료 비율 ${pct(x.ratio)}` : ''}</div></div></div>`).join('') || '<div class="p">조건에 맞는 매물이 없습니다.</div>';
   drawPins(L);
 }
 document.getElementById('list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) select(r.dataset.id, true); });
@@ -252,6 +271,7 @@ function select(id, fly) {
     <h2>${esc(x.title)}</h2>
     <div class="note">${esc(x.addr || '')}${x.jibun ? ' (' + esc(x.jibun) + ')' : ''}${x.approx ? ` · 주소 미확정, 지도 위치는 ${esc(x.station)}역 임시${x.approxD ? `, 본문 기준 역에서 약 ${x.approxD}m` : ''}` : ''}</div>
     <div class="verdict">${esc(x.verdict)}</div>
+    ${x.groupNote ? `<div class="note"><b>${esc(x.groupNote)}</b></div>` : ''}
     ${x.capNote ? `<div class="note">${esc(x.capNote)}</div>` : ''}
     <h3>관문 (하나라도 탈락이면 제외)</h3>
     <table>${x.gate.map(g => `<tr><td class="k">${esc(g[0])}</td><td class="m ${cls(g[1])}">${gmark(g[1])}</td><td>${esc(g[2])}</td></tr>`).join('')}</table>
@@ -356,7 +376,8 @@ function renderHow() {
   <p>① 유동: 1층 대로변·코너인지, 노릴 거리 위인지, 큰 역(하루 10만 명 이상) 출구에서 250m 이내인지(오피스형은 450m).</p>
   <p>② 선물 수요: 관광형은 상권 계수(명동=1), 이동객형은 역 하루 승하차, 오피스형은 반경 500m 직장인 수로 봅니다.</p>
   <p>③ 월세 효율: (월세+관리비) ÷ 예상 월매출. 10% 이하면 충족, 15%를 넘으면 미달입니다.</p>
-  <p><b>등급</b>: S = 세 축 모두 충족, A = 두 축 충족 + 한 축 확인 필요, 나머지 B. 종각·왕십리·영등포와 단기 계약은 기본 B 이하입니다.</p>
+  <p><b>등급</b>: S = 유동과 선물 수요를 모두 충족하고 임대료 비율이 15% 이하(월세 확인된 것만). 한 상권에 1곳만 내므로 자리의 질을 월세보다 먼저 봅니다. A = 두 축 충족 + 한 축 확인 필요, 나머지 B. 종각·왕십리·영등포와 단기 계약은 기본 B 이하입니다.</p>
+  <p><b>1상권 1매장</b>: 브릭샌드는 한 상권에 1곳만 냅니다. 같은 상권 매물끼리 순위를 매겨 1순위만 등급을 그대로 두고, 나머지는 1순위의 대안으로 한 단계 낮춥니다(같은 상권엔 S가 하나만). 이미 매장이 있는 상권(도심 종각·광화문·인사동, 여의도, 마곡)은 제외하고, 특수상권(명동·서울역·강남)은 정말 좋은 자리(S)만 추가 출점 후보로 남깁니다. 시트에 '맞지 않음'으로 적은 매물도 제외합니다.</p>
   <p><b>예상 월매출</b>은 평일 하루 매출 × 21.7일 + 주말 하루 매출 × 8.7일입니다. 유형별 기준 매장(관광=명동점, 이동객=강남역점, 오피스=종각점·여의도점, 여행 허브=서울역점, 몰=마곡점)의 평일·주말 실매출에 상권 크기(제곱근으로 완만하게), 역까지 거리, 자리(대로변·코너·이면·골목·건물 안), 평수를 곱해 계산하고 가장 큰 값을 씁니다. 주말 비율은 유형과 그 블록의 주말 유동÷평일 유동으로 정합니다. 범위는 유형별 ±20~35%입니다(매장 검증 탭).</p>
   <p class="note">데이터: 공고·매물은 매일 점검 루틴이 모은 것, 역 승하차는 서울교통공사 공개 데이터, 직장인 수는 공개 통계, 거리 선은 OpenStreetMap입니다. 네이버부동산은 자동 수집 금지 안내에 따라 점검 대상에서 뺐습니다.</p></div>`;
 }
