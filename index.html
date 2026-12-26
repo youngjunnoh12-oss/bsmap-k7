@@ -247,7 +247,7 @@ function msg(t) { const m = document.getElementById('mapmsg'); m.textContent = t
 let pins = new Map(), segLines = new Map();
 function drawStatic() {
   for (const s of D.stores) {
-    M.pin(s.lat, s.lon, `<div class="pin" title="${esc(s.name)}" style="background:#fff;border:3px solid #333;width:16px;height:16px;cursor:pointer"></div>`, () => selectStore(s.name), 5);
+    M.pin(s.lat, s.lon, `<div class="pin" title="${esc(s.name)}" style="background:#fff;border:3px solid #333;width:16px;height:16px;cursor:pointer"></div>`, () => selectStore(s.name), 30);
     M.label(s.lat, s.lon, s.name);
     if (!s.factory) { M.circle(s.lat, s.lon, 150, { c: '#333', f: .05 }); M.circle(s.lat, s.lon, 350, { c: '#333', dash: true }); }
   }
