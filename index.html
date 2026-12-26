@@ -303,7 +303,7 @@ function selectStore(name) {
   const roleTxt = s.role === '기준' ? `이 매장은 계산식의 기준 매장입니다(${esc(s.type)}형 매물은 이 매장과 비교해 추정). 그래서 예측 차이는 0%로 맞춰져 있습니다.`
     : s.role === '교차' ? `같은 오피스형인 ${s.name.startsWith('종각') ? '여의도점' : '종각점'}만 보고 이 자리를 예측해 실제와 비교했습니다.`
     : '기준에 쓰지 않은 매장이라, 같은 계산식으로 이 자리를 예측해 실제와 비교했습니다.';
-  el.innerHTML = `<div class="dh"><button id="back">목록으로</button><span class="g" style="background:#fff;color:#333;border:2px solid #333">매장</span><span>${esc(s.group)}</span></div>
+  el.innerHTML = `<div class="dh"><button id="back">목록으로</button><span class="g" style="background:#fff;color:#333;border:2px solid #333;white-space:nowrap;width:auto;padding:0 6px">기존 매장</span><span>${esc(s.group)}</span></div>
   <div class="db">
     <h2>브릭샌드 ${esc(s.name)}</h2>
     <div class="note">${esc(s.addr)}</div>
