@@ -82,6 +82,26 @@ a{color:#1a5fb4}
 .pin.ap{border-style:dashed}
 .pin.big{width:20px;height:20px;box-shadow:0 0 0 2px #222}
 .slab{background:#fff;border:1px solid #888;padding:1px 4px;font-size:11px;white-space:nowrap}
+
+/* 휴대폰(카톡 등)에서: 위 제목·메뉴, 지도는 위쪽에 고정, 아래로 목록·상세 */
+@media (max-width:760px){
+  html,body{height:auto}
+  #top{height:auto;flex-wrap:wrap;gap:2px 8px;padding:8px 10px 0}
+  #top h1{font-size:15px}
+  #top .upd{font-size:11px;width:100%}
+  #tabs{margin-left:0;width:100%;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+  #tabs button{padding:10px 9px 8px;flex:none}
+  #wrap{display:flex;flex-direction:column;height:auto}
+  #mapwrap{order:-1;width:100%;height:42vh;position:sticky;top:0;z-index:50;border-bottom:1px solid #ccc}
+  #side{width:100%;min-width:0;border-right:0}
+  .pane,#list,#detail{overflow:visible}
+  #legend{right:6px;bottom:20px;padding:4px 6px;font-size:10px;line-height:1.5}
+  #benchBox{left:8px;right:8px;bottom:8px;max-width:none}
+  .btns{flex-wrap:wrap}
+  .num td:first-child{width:110px}
+  .rt{white-space:normal}
+  #pano{height:100%}
+}
 </style>
 </head>
 <body>
@@ -330,6 +350,7 @@ function selectStore(name) {
     ${s.items.length ? `<table>${s.items.map(i => `<tr class="stItem" data-id="${esc(i.id)}" style="cursor:pointer"><td class="k"><span class="g g${i.grade === '?' ? 'Q' : i.grade}">${i.grade === 'X' ? '탈락' : i.grade}</span></td><td><u>${esc(i.title)}</u><div class="note">${esc(i.verdict)} · 매장에서 ${i.d.toLocaleString()}m</div></td></tr>`).join('')}</table>` : '<div class="note">지금 이 상권에 올라온 매물이 없습니다.</div>'}
     <div class="note" style="margin-top:10px">매출 금액은 공개하지 않습니다. 차이(%)와 순위만 보여 줍니다. 전체 비교는 매장 검증 탭에 있습니다.</div>
   </div>`;
+  if (window.innerWidth <= 760) window.scrollTo(0, 0);
   el.querySelectorAll('.stItem').forEach(r => r.onclick = () => select(r.dataset.id, true));
   document.getElementById('back').onclick = () => { selId = null; el.classList.remove('on'); document.getElementById('listView').style.display = 'flex'; renderList(); };
   const st = D.stores.find(z => z.name === name); if (st) M.fly(st.lat, st.lon, 16);
@@ -392,6 +413,7 @@ function select(id, fly) {
   </div>`;
   const svB = document.getElementById('svBtn'); if (svB) svB.onclick = e => { e.preventDefault(); openPano(x); };
   
+  if (window.innerWidth <= 760) window.scrollTo(0, 0);
   el.querySelectorAll('.toStore').forEach(a => a.onclick = e => { e.preventDefault(); selectStore(a.dataset.n); });
   el.querySelectorAll('.ph img').forEach(im => im.onclick = () => { document.getElementById('lbImg').src = im.src; document.getElementById('lb').style.display = 'flex'; });
   if (x.lat != null) panoLinkFor(x).then(u => { const a = document.getElementById('svExt'); if (a && u) a.href = u; });
