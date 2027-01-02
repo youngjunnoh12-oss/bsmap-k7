@@ -368,7 +368,7 @@ function select(id, fly) {
   el.innerHTML = `<div class="dh"><button id="back">목록으로</button><span class="g g${x.grade === '?' ? 'Q' : x.grade}">${x.grade === 'X' ? '탈락' : x.grade}</span><span>${esc(x.area || '')}</span></div>
   <div class="db">
     <h2>${esc(x.title)}</h2>
-    <div class="note">${esc(x.addr || '')}${x.jibun ? ' (' + esc(x.jibun) + ')' : ''}${x.approx ? ` · 주소 미확정, 지도 위치는 ${esc(x.station)}역 임시${x.approxD ? `, 본문 기준 역에서 약 ${x.approxD}m` : ''}` : ''}</div>
+    <div class="note">${esc(x.addr || '')}${x.jibun ? ' (' + esc(x.jibun) + ')' : ''}${x.locStation ? ' · 역·지하상가 안 점포라 지도 점은 역 위치(점포의 역 안 위치는 공고문 위치도 확인)' : ''}${x.approx ? ` · 주소 미확정, 지도 위치는 ${esc(x.station)}역 임시${x.approxD ? `, 본문 기준 역에서 약 ${x.approxD}m` : ''}` : ''}</div>
     ${x.lat != null ? `<div class="btns"><button type="button" id="svBtn">거리뷰로 보기${x.sv ? ' (정확한 칸)' : ''}</button><a class="btn" href="${naverLink(x)}" target="_blank" rel="noopener">네이버 지도로 보기</a>${srcBtn(x)}</div>` : `<div class="btns">${srcBtn(x)}</div>`}
     ${x.srcGone ? `<div class="note" style="color:#a33">원문이 ${esc(x.srcGone)}에 내려가 있었습니다(거래 완료 또는 비공개 가능성)</div>` : ''}
     <div class="verdict">${esc(x.verdict)}</div>
